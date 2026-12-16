@@ -207,7 +207,9 @@ jobs:
           Write-Host 'installer test passed'
 
   release:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # workflow_dispatch too: the upstream sync (sync-upstream.yml) pushes with GITHUB_TOKEN, which starts no
+    # push run, so it starts this workflow on main by hand.
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: installer-test
     runs-on: ubuntu-latest
     steps:

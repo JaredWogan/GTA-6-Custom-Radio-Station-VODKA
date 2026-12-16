@@ -1,0 +1,65 @@
+name: sync upstream
+
+# Keeps this fork's main = kunaiss/GTA-6-Custom-Radio-Station's main + this fork's own patches
+# (the vodka fixes). Once a day it merges upstream's main into main; when that brings anything new it
+# starts the build workflow on main, which publishes the release for the new VERSION (built with the
+# patches). If the merge conflicts, nothing is pushed and an issue says so: the last patched release
+# stays the newest until the conflict is resolved by hand.
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+  issues: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Merge upstream main
+        id: merge
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git remote add upstream https://github.com/kunaiss/GTA-6-Custom-Radio-Station.git
+          git fetch --no-tags upstream main
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            echo "Nothing new upstream."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          UP="$(git rev-parse --short upstream/main)"
+          if ! git merge --no-edit -m "Merge upstream main ($UP) into main" upstream/main; then
+            FILES="$(git diff --name-only --diff-filter=U | sed 's/^/- /')"
+            git merge --abort
+            TITLE="Upstream sync: merge conflict with upstream $UP"
+            if [ -z "$(gh issue list --state open --search "in:title \"$TITLE\"" --json number --jq '.[].number')" ]; then
+              gh issue create --title "$TITLE" --body "$(printf 'Merging kunaiss/GTA-6-Custom-Radio-Station main (%s) into main conflicts in:\n\n%s\n\nNothing was pushed. The last patched release stays the newest until main is merged by hand.' "$UP" "$FILES")"
+            fi
+            exit 1
+          fi
+          git push origin HEAD:main
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Build and release the merged main
+        if: steps.merge.outputs.changed == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run build.yml --ref main

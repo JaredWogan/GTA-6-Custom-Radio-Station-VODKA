@@ -254,9 +254,26 @@ struct Pending {
     bool custom = false, dj = false;
     uintptr_t out = 0;
     uint32_t frames = 0, out_len = 0;
+    unsigned long long queued_ms = 0;   // when it was queued: a result that never comes doesn't keep it
 };
 std::unordered_map<void*, std::deque<Pending>> g_pending;   // by connection handle, in enqueue order
 constexpr size_t kMaxPending = 1024;                        // per connection; older ones are dropped
+constexpr unsigned long long kPendingMaxMs = 2000;          // a result is collected within frames; older is stale
+
+// Drops the pending changes of one stream (it was started or stopped: its buffers are the game's again,
+// and its command numbers start over, so an old entry would match a new command and write over a buffer
+// that now holds other sound). Also drops any entry older than kPendingMaxMs. Called with g_st_mu held.
+void drop_pending(void* h, uint32_t stream, bool whole_stream)
+{
+    auto pit = g_pending.find(h);
+    if (pit == g_pending.end()) return;
+    const unsigned long long now = GetTickCount64();
+    auto& q = pit->second;
+    for (auto it = q.begin(); it != q.end();) {
+        if ((whole_stream && it->stream == stream) || now - it->queued_ms > kPendingMaxMs) it = q.erase(it);
+        else ++it;
+    }
+}
 std::atomic<long long> g_unmatched{0};
 
 // Fingerprints one packet (the packet is the game's input, readable before it is decoded) and decides
@@ -377,10 +394,14 @@ HRESULT hooked_enqueue(void* h, const uint8_t* cmd, uint32_t* total)
 
     const uint64_t key = stream_key(h, stream);
     if (kind != kProcess) {
-        const HRESULT hr = next(h, cmd, total);
-        std::lock_guard<std::mutex> lk(g_st_mu);
-        g_streams[key] = Stream{};
-        return hr;
+        // Started or stopped (a load, a cutscene skip): forget the stream and its pending changes first,
+        // so nothing of the old stream is written into what the game decodes next.
+        {
+            std::lock_guard<std::mutex> lk(g_st_mu);
+            drop_pending(h, stream, true);
+            g_streams[key] = Stream{};
+        }
+        return next(h, cmd, total);
     }
 
     // Process: { id[24], pitch_ramp, target_pitch, first_frame, frame_count, input_length, input*, output_length, output* }
@@ -402,7 +423,7 @@ HRESULT hooked_enqueue(void* h, const uint8_t* cmd, uint32_t* total)
         if ((s.custom || s.dj) && out_ptr && frames) {
             auto& q = g_pending[h];
             if (q.size() >= kMaxPending) q.pop_front();
-            q.push_back(Pending{key, stream, sequence, s.custom, s.dj, out_ptr, frames, out_len});
+            q.push_back(Pending{key, stream, sequence, s.custom, s.dj, out_ptr, frames, out_len, GetTickCount64()});
             queued = true;
         }
     }
@@ -444,9 +465,11 @@ HRESULT hooked_dequeue(void* h, uint8_t* result)
         if (it->stream == stream && it->sequence == sequence) { found = it; break; }
     if (found == q.end()) {
         ++g_unmatched;
+        drop_pending(h, stream, false);
         return hr;
     }
-    apply(*found);
+    // Only a fresh entry is applied: a stale one's buffer may hold other sound by now.
+    if (GetTickCount64() - found->queued_ms <= kPendingMaxMs) apply(*found);
     q.erase(found);
     return hr;
 }

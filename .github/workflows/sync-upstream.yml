@@ -28,6 +28,10 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
+          # GitHub's own Actions token can't push changes to workflow files (upstream sometimes changes
+          # build.yml): SYNC_TOKEN, a fine-grained token with Contents and Workflows write, can.
+          # Without the secret it falls back to the Actions token, which works for every other merge.
+          token: ${{ secrets.SYNC_TOKEN || github.token }}
 
       - name: Merge upstream main
         id: merge

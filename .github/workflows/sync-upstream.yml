@@ -66,4 +66,9 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run build.yml --ref main
+          SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
+        run: |
+          # a push made with SYNC_TOKEN starts the build by itself (one made with the Actions token doesn't).
+          # --repo: gh would otherwise pick the "upstream" remote added above
+          if [ -n "$SYNC_TOKEN" ]; then echo "The push to main started the build."; exit 0; fi
+          gh workflow run build.yml --ref main --repo "$GITHUB_REPOSITORY"

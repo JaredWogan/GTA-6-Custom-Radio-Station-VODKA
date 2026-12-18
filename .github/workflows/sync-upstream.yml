@@ -5,6 +5,8 @@ name: sync upstream
 # starts the build workflow on main, which publishes the release for the new VERSION (built with the
 # patches). If the merge conflicts, nothing is pushed and the failed run says so (and an issue, where the
 # repository has issues turned on): the last patched release stays the newest until it is merged by hand.
+# When upstream's new VERSION is one this fork already released (the fork bumped first), the release step
+# skips it: merge with "[republish]" in the merge commit's message to replace that release.
 
 on:
   schedule:

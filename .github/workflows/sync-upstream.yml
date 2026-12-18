@@ -3,8 +3,8 @@ name: sync upstream
 # Keeps this fork's main = kunaiss/GTA-6-Custom-Radio-Station's main + this fork's own patches
 # (the vodka fixes). Once a day it merges upstream's main into main; when that brings anything new it
 # starts the build workflow on main, which publishes the release for the new VERSION (built with the
-# patches). If the merge conflicts, nothing is pushed and an issue says so: the last patched release
-# stays the newest until the conflict is resolved by hand.
+# patches). If the merge conflicts, nothing is pushed and the failed run says so (and an issue, where the
+# repository has issues turned on): the last patched release stays the newest until it is merged by hand.
 
 on:
   schedule:
@@ -53,8 +53,19 @@ jobs:
             FILES="$(git diff --name-only --diff-filter=U | sed 's/^/- /')"
             git merge --abort
             TITLE="Upstream sync: merge conflict with upstream $UP"
-            if [ -z "$(gh issue list --state open --search "in:title \"$TITLE\"" --json number --jq '.[].number')" ]; then
-              gh issue create --title "$TITLE" --body "$(printf 'Merging kunaiss/GTA-6-Custom-Radio-Station main (%s) into main conflicts in:\n\n%s\n\nNothing was pushed. The last patched release stays the newest until main is merged by hand.' "$UP" "$FILES")"
+            BODY="$(printf 'Merging kunaiss/GTA-6-Custom-Radio-Station main (%s) into main conflicts in:\n\n%s\n\nNothing was pushed. The last patched release stays the newest until main is merged by hand.' "$UP" "$FILES")"
+            # The conflict is always in the run's summary and marked as an error (the failed run is the notice).
+            printf '## %s\n\n%s\n' "$TITLE" "$BODY" >> "$GITHUB_STEP_SUMMARY"
+            echo "::error title=Upstream merge conflict::$(echo "$FILES" | tr '\n' ' ')"
+            # An issue too, only where the repository has issues turned on (a fork starts with them off, and
+            # creating one there fails with "Resource not accessible by integration").
+            # --repo: gh would otherwise pick the "upstream" remote added above
+            if [ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .has_issues)" = "true" ]; then
+              if [ -z "$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$TITLE\"" --json number --jq '.[].number')" ]; then
+                gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "$BODY" || echo "::warning::Couldn't open an issue for the conflict."
+              fi
+            else
+              echo "Issues are turned off in this repository: no issue opened."
             fi
             exit 1
           fi

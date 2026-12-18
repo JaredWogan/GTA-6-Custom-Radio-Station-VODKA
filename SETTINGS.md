@@ -156,6 +156,7 @@ If the game is set to open the radio wheel with a single **press** of D-pad Left
 | `key_shuffle` | Settings | Unassigned | Temporarily toggles shuffle; asks Spotify to change shuffle if selected. |
 | `key_repeat` | Advanced | Unassigned | Repeats the song playing, or stops repeating it. The Keyboard and Automatic presets set it to `[`. |
 | `wheel_volume` | Settings | `1` | Use the volume buttons on the car wheel or a supported speaker screen. Custom and built-in stations have separate levels. Both levels save automatically and persist after restart. The optional anytime shortcuts are independent. |
+| `block_game_volume` | Settings | `1` | Keep the game's own High / Medium / Low volume toggle on the radio wheel (Y) from acting while the wheel is open, so Y only changes the wheel volume. The game's level stays where it was. |
 | `button_names` | Settings | `auto` | Controls labels in Settings, the radio wheel and supported speaker screens. Automatic follows the controller you pressed last and switches as soon as you use the other one; forcing a style does not change bindings. |
 | `pad_wheel_vol_up` | Settings | `Y` | Raises the current station's volume on the wheel or a supported speaker screen. |
 | `pad_wheel_vol_down` | Settings | `B` | Lowers the current station's volume on the wheel or a supported speaker screen. |

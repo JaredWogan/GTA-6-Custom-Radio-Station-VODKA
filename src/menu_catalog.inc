@@ -55,6 +55,7 @@
 {"bar_text","Bar text","Wheel & appearance","0.0250","float","",0,1,false,Tier::ini,"Size of the progress bar's time labels, relative to screen height."},
 {"bar_color","Bar color","Wheel & appearance","FD8AB4","color","",0,0,false,Tier::ini,"Progress fill color: RRGGBB, or RRGGBBAA to include opacity."},
 {"wheel_volume","Wheel volume controls","Controls","1","bool","",0,0,false,Tier::regular,"Adjust the volume on the radio wheel or a speaker screen.","Custom Radio and built-in stations keep separate volume levels."},
+{"block_game_volume","Block the game's volume toggle","Controls","1","bool","",0,0,false,Tier::ini,"Stops the game's own High / Medium / Low toggle on the radio wheel."},
 {"show_controls","Show radio controls","Wheel & appearance","1","bool","",0,0,false,Tier::regular,"Show shortcuts on the radio wheel and speaker screens.","Only assigned controls are shown."},
 {"button_names","Controller icons","Controls","auto","choice","auto|playstation|xbox",0,0,false,Tier::regular,"Choose which controller icons to show.","Automatic follows the controller in use. Changing the icons does not change your controls."},
 {"pad_wheel_vol_up","Controller: wheel vol up","Controls","Y","pad","",0,0,false,Tier::advanced,"Raise the volume of the current station.","Works on the radio wheel and speaker screens. Hold to repeat."},

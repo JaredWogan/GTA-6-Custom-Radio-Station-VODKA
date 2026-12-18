@@ -1,6 +1,10 @@
 GTA6 Custom Radio adds your own **Custom** station to GTA VI's radio wheel (PC, game version 1.0.2.1, VISE).
 Play your own music (MP3, FLAC, WAV, OGG, MP4 / M4A / AAC, WMA), YouTube / YouTube Music playlists, SoundCloud links, your Plex server, Spotify, Apple Music or TIDAL on it.
 
+### New in 1.9.1
+
+- **The game's own volume toggle no longer clashes with the wheel volume.** On the radio wheel, the game's High / Medium / Low toggle and Custom Radio's volume up were both on Y. The game's toggle now does nothing while the wheel is open, so Y and B only change the wheel volume. The game keeps the level it had (High also makes Custom louder). Set `block_game_volume=0` in `radio.ini` to get the game's toggle back.
+
 ### New in 1.9.0
 
 **Built for VISE 0.6**

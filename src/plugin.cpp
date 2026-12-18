@@ -171,6 +171,7 @@ struct Config {
     int  lyrics_offset_ms = 0;                        // positive delays the lyrics
     std::string lyrics_font;                          // font face; empty = Segoe UI / Microsoft YaHei UI
     bool wheel_volume = true;                         // Y/B on the open radio wheel = volume
+    bool block_game_volume = true;                    // the game's own volume toggle (Y on the wheel) off while it is open
     bool show_controls = true;                        // controls box in the bottom-left while the wheel is open
     int button_names = 0;                             // 0 = from the controller in use, 1 = PlayStation, 2 = Xbox
     WORD pad_wheel_vol_up = XINPUT_GAMEPAD_Y, pad_wheel_vol_down = XINPUT_GAMEPAD_B;
@@ -407,6 +408,9 @@ const char kDefaultIni[] =
     "; station playing (Custom's own volume, or the game radio's). A vertical bar under the song\n"
     "; bar stays on the open wheel for vol_bar_seconds (0-10), then fades over 0.5 s.\n"
     "wheel_volume=1\n"
+    "; 1 = the game's own High / Medium / Low toggle on the radio wheel (Y) does nothing, so Y only\n"
+    "; changes the volume above; the game's level stays where it is (High boosts Custom too)\n"
+    "block_game_volume=1\n"
     "; 1 = show the controller controls in the bottom-left corner while the radio wheel is open\n"
     "show_controls=1\n"
     "; button names on screen: auto (from the controller in use), playstation or xbox\n"
@@ -765,6 +769,7 @@ Config parse_config(const std::string& text)
         else if (k == "BAR_HEIGHT") c.bar_h = (float)atof(v.c_str());
         else if (k == "BAR_TEXT") c.bar_text = (float)atof(v.c_str());
         else if (k == "WHEEL_VOLUME") c.wheel_volume = atoi(v.c_str()) != 0;
+        else if (k == "BLOCK_GAME_VOLUME") c.block_game_volume = atoi(v.c_str()) != 0;
         else if (k == "SHOW_CONTROLS") c.show_controls = atoi(v.c_str()) != 0;
         else if (k == "BUTTON_NAMES") {
             const std::string u = upper(trim(v));
@@ -2724,6 +2729,12 @@ void VISE_CALL on_tick(void*, double dt)
             return c && !(playback_gate.blocked & c) && (g_pad_now & c) == c && (g_pad_now & shoulders & ~c) == 0;
         };
         const bool wheel_controls = g_cfg.wheel_volume && menu_open;
+        // The game's own volume toggle on the wheel (High / Medium / Low, Y) clashes with the wheel
+        // volume above: kept from acting while the wheel is open, at the level it already has.
+        if (wheel_controls && g_cfg.block_game_volume) {
+            static const uint32_t volume_cycle = vise::game::joaat32("INPUT_HUD_QUICK_SELECT_AUDIO_VOLUME_CYCLE");
+            (void)inv.invoke_void(N::PAD::DISABLE_CONTROL_ACTION, int32_t{0}, volume_cycle, true);
+        }
         const bool up = wheel_controls && held(g_cfg.pad_wheel_vol_up);
         const bool down = wheel_controls && held(g_cfg.pad_wheel_vol_down);
         if (!menu_open && !session.visible) g_vol_ms = 0;   // the volume bar goes with the wheel
